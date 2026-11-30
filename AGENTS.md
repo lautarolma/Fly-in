@@ -2,10 +2,10 @@
 
 ## Source of truth (read before acting)
 1. `~/Python/Subjects/Fly-in/Fly-in Subjct.md` — the subject. **It always wins.**
-2. `docs/spec_E2.md` — WHAT (requirements + scenarios).
-3. `docs/plan_estructuracion_E2.md` — HOW (architecture, rationale).
-4. `docs/plan_implementacion_E2.md` — order (F0–F9) + decisions D1–D5.
-5. `docs/cronograma_E2.md` — schedule and milestones.
+2. `README.md` — public usage, output contract and benchmark table.
+3. `PROJECT_MEMOIR.md` — public architecture, invariants, decisions and verification.
+4. Local design archive: `notes/Fly-in-docs/` (ignored by git, not part of the submission). Use it
+   only as working context; never link it from the README or the memoir.
 
 ## Hard rules
 - Package layout: `src/flyin` (src layout). Import as `flyin.*`.
