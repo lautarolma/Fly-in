@@ -9,9 +9,7 @@ capacitated graph, in the fewest possible simulation turns (makespan). Movement 
 simultaneous; zones and connections have capacities; `restricted` zones cost two turns to enter.
 
 The engine follows strategy **E2**: exact shortest paths (Dijkstra) → k candidate routes →
-makespan estimator → capacity-reserving scheduler → independent schedule validator. An `A*`
-pathfinder is implemented and tested behind the same `PathFinder` interface, but the shipped
-pipeline uses `DijkstraPathFinder`.
+makespan estimator → capacity-reserving scheduler → independent schedule validator.
 
 The companion document [`PROJECT_MEMOIR.md`](PROJECT_MEMOIR.md) explains the architecture,
 the domain invariants, the design decisions and the verification strategy. It is not required to
@@ -148,9 +146,8 @@ pruned of `blocked` zones. Connection keys are canonical (`tuple(sorted((a, b)))
 
 **3. Pathfinding.** The active pipeline uses `DijkstraPathFinder`. It computes shortest paths with a
 `heapq` priority queue and destination-weighted costs. `priority` zones keep cost 1 but win ties.
-`AStarPathFinder` is implemented and tested behind the same `PathFinder` interface, using a
-reverse-Dijkstra heuristic (`h = dist_to_end`), but it is **not** the default route used by the
-current CLI/scheduler pipeline.
+Reverse Dijkstra (`distances_to`) provides the cost from every zone to the goal, which the
+simulator uses to order movement proposals by `steps_to_end`.
 
 **4. Route building.** `RouteBuilder` generates up to `k` candidate routes, with
 `k <= min(4, nb_drones)`. It uses positive penalties on internal zones of previously selected routes
@@ -216,8 +213,7 @@ select by real validated makespan, and audit with an independent validator befor
 ## Resources
 
 - 42 *Fly-in* subject (v1.6) — maps, capacity rules and output format.
-- Graph algorithms: Dijkstra; A\* is implemented/tested behind the same interface, not used by the
-  default pipeline.
+- Graph algorithms: Dijkstra and reverse Dijkstra over destination-weighted zone costs.
 - Scheduling: makespan bounds (lem-in style) and capacity reservations.
 - [`PROJECT_MEMOIR.md`](PROJECT_MEMOIR.md) — architecture, invariants, decisions and verification.
 - **AI usage:** AI agents (opencode + SDD) were used for scaffolding, tests and docs; all algorithm

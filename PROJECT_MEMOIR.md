@@ -20,7 +20,7 @@ arrives — while respecting every capacity, transit and output rule.
 
 The implementation follows strategy **E2**:
 
-1. exact shortest paths (Dijkstra, with A\* available behind the same interface);
+1. exact shortest paths with Dijkstra;
 2. a bounded set of candidate routes (at most four);
 3. a makespan lower bound to rank route subsets;
 4. a capacity-reserving scheduler that simulates candidate subsets and keeps the shortest valid one;
@@ -159,8 +159,8 @@ map facts; it does not call the simulator, the scheduler or the estimator.
 
 - **Testability:** each layer can be tested alone. Parser tests use strings, pathfinding tests use
   hand-built graphs, simulation tests use small maps, and the validator can be fed synthetic lines.
-- **Replaceability:** a different pathfinder (for example a future Space-Time A\*) can be plugged
-  behind the same interface without touching the simulator.
+- **Replaceability:** the pathfinding layer sits behind a `PathFinder` interface, so a different
+  shortest-path strategy could be plugged in without touching the simulator.
 - **Defensibility:** every layer is a self-contained topic that can be explained in a review.
 - **Correctness:** the independent judge catches a class of bug that a simulator testing itself
   cannot catch.
@@ -384,8 +384,7 @@ optimality. It is also not the optional F9 Space-Time A\* result.
   manageable, but a globally better combination outside the candidate set is not considered.
 - **Penalty-based diversity:** candidate generation is a positive-penalty heuristic, not a complete
   enumeration of disjoint paths.
-- **A\* is available but not the default pipeline:** Dijkstra is the shipped pathfinder. A\* is
-  implemented and tested behind the interface; claiming otherwise would overstate the design.
+
 - **Validator scope:** the judge re-derives the observable schedule from the official lines and map
   facts. It is independent from the simulator, but it is still a program; the test suite and the
   gate are what make it trustworthy.

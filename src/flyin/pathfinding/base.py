@@ -17,7 +17,7 @@ class Path:
 
 
 class PathFinder(ABC):
-    """Interface for shortest-path strategies (Dijkstra, A*, ...).
+    """Interface for shortest-path strategies (e.g. Dijkstra).
 
     Implementations must not know about drones or turns — only the graph and costs.
     """

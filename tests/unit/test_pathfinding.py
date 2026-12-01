@@ -1,4 +1,4 @@
-"""Pathfinding tests: Dijkstra and A* (F2.2 / F2.3 / F2.4)."""
+"""Pathfinding tests: Dijkstra shortest paths and reverse distances (F2.2 / F2.3)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from flyin.domain.connection import Connection
 from flyin.domain.graph import Graph
 from flyin.domain.zone import Zone, ZoneType
 from flyin.parsing.parser import parse_map
-from flyin.pathfinding.astar import AStarPathFinder
 from flyin.pathfinding.base import PathFinder
 from flyin.pathfinding.dijkstra import DijkstraPathFinder
 
@@ -128,33 +127,6 @@ def test_dijkstra_distances_to_matches_forward_find() -> None:
     distances = finder.distances_to(graph, "goal")
     for zone in distances:
         assert distances[zone] == finder.find(graph, zone, "goal").cost
-
-
-def test_astar_optimal_with_asymmetric_costs() -> None:
-    """With the corrected heuristic, A* must match Dijkstra on destination-charged costs."""
-    graph = _asymmetric_graph()
-    dijkstra = DijkstraPathFinder()
-    via_astar = AStarPathFinder(dijkstra).find(graph, "start", "goal")
-    assert via_astar == dijkstra.find(graph, "start", "goal")
-
-
-def test_astar_returns_same_path_as_dijkstra() -> None:
-    graph = _linear_graph()
-    via_dijkstra = DijkstraPathFinder().find(graph, "start", "goal")
-    via_astar = AStarPathFinder(DijkstraPathFinder()).find(graph, "start", "goal")
-    assert via_astar == via_dijkstra
-
-
-def test_astar_ignores_blocked_neighbours() -> None:
-    graph = Graph()
-    graph.add_zone(Zone(name="start", x=0, y=0))
-    graph.add_zone(Zone(name="wall", x=1, y=0, type=ZoneType.BLOCKED))
-    graph.add_zone(Zone(name="goal", x=2, y=0))
-    graph.add_connection(Connection(a="start", b="wall"))
-    graph.add_connection(Connection(a="wall", b="goal"))
-    finder = AStarPathFinder(DijkstraPathFinder())
-    with pytest.raises(ValueError):
-        finder.find(graph, "start", "goal")
 
 
 def test_pathfinder_is_interface() -> None:
