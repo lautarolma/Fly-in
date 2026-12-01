@@ -56,6 +56,14 @@ class Renderer:
         drones: Sequence[Drone],
         stream: TextIO | None = None,
     ) -> None:
+        """Create a renderer bound to a graph snapshot and a drone sequence.
+
+        Args:
+            graph: Navigable graph whose zones are rendered each turn.
+            drones: Drones observed by the renderer; usually the winning fleet.
+            stream: Output stream for ANSI panels. Defaults to ``sys.stderr`` so
+                stdout remains reserved for official schedule lines.
+        """
         self.graph = graph
         self.drones = tuple(drones)
         self.stream = stream if stream is not None else sys.stderr

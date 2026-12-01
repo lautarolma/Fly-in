@@ -48,6 +48,16 @@ class Simulation:
         table: ReservationTable | None = None,
         transit_occupies_full_period: bool = True,
     ) -> None:
+        """Create a simulation over a fixed graph, fleet and destination.
+
+        Args:
+            graph: Navigable map graph.
+            drones: Mutable drone fleet to simulate in place.
+            end: Destination zone name that every drone must reach.
+            table: Optional reservation table; a fresh one is created by default.
+            transit_occupies_full_period: When ``True`` (D2b default), a restricted
+                transit reserves the link for the whole transit period.
+        """
         self.graph = graph
         self.drones = drones
         self.end = end

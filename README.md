@@ -8,8 +8,10 @@ Fly-in routes a set of drones from a unique `start_hub` to a unique `end_hub` ov
 capacitated graph, in the fewest possible simulation turns (makespan). Movement is discrete and
 simultaneous; zones and connections have capacities; `restricted` zones cost two turns to enter.
 
-The engine follows strategy **E2**: exact shortest paths (Dijkstra/A\*) → k candidate routes →
-makespan estimator → capacity-reserving scheduler → independent schedule validator.
+The engine follows strategy **E2**: exact shortest paths (Dijkstra) → k candidate routes →
+makespan estimator → capacity-reserving scheduler → independent schedule validator. An `A*`
+pathfinder is implemented and tested behind the same `PathFinder` interface, but the shipped
+pipeline uses `DijkstraPathFinder`.
 
 The companion document [`PROJECT_MEMOIR.md`](PROJECT_MEMOIR.md) explains the architecture,
 the domain invariants, the design decisions and the verification strategy. It is not required to
@@ -125,6 +127,8 @@ uv run fly-in maps/hard/03_ultimate_challenge.txt | wc -l
 
 ## Architecture and Design
 
+### Detailed algorithm description
+
 The pipeline is unidirectional and each layer has one reason to change:
 
 ```
@@ -132,20 +136,88 @@ map file → parsing → domain graph → pathfinding → route builder → esti
          → scheduler → simulation → independent validator → official output
 ```
 
-The **scheduler** enumerates the bounded candidate subsets, simulates each one silently, discards
-deadlocks and non-delivering attempts, and keeps the schedule with the fewest real turns. The CLI
-then prints that winning schedule. The **validator** is an independent judge: it re-derives positions,
-capacities and transit rules from the official lines and shares no simulation logic. It gates stdout
-before anything is printed, so an invalid schedule never reaches the evaluator.
+**1. Parsing and input validation.** `load_map()` reads the map with a context manager, parses it
+line by line, validates syntax and semantic rules, and checks reachability from `start_hub` to
+`end_hub`. Validation is independent from parsing and uses an unpruned snapshot, so a legal
+reference to a `blocked` zone is not reported as an unknown zone. Errors report line and cause.
 
-`PROJECT_MEMOIR.md` covers the full architecture, the invariant list, the D1–D10 decisions, the
-requirement-to-module map and the limits of the current heuristic. The benchmark table above is the
-single source of measured performance.
+**2. Domain model.** Zones, connections and drones are typed dataclasses. The graph is navigable and
+pruned of `blocked` zones. Connection keys are canonical (`tuple(sorted((a, b)))`) so `a-b` and
+`b-a` are the same edge. Enter cost is paid by the **destination**: `normal=1`, `priority=1`,
+`restricted=2`, `blocked=impassable`.
+
+**3. Pathfinding.** The active pipeline uses `DijkstraPathFinder`. It computes shortest paths with a
+`heapq` priority queue and destination-weighted costs. `priority` zones keep cost 1 but win ties.
+`AStarPathFinder` is implemented and tested behind the same `PathFinder` interface, using a
+reverse-Dijkstra heuristic (`h = dist_to_end`), but it is **not** the default route used by the
+current CLI/scheduler pipeline.
+
+**4. Route building.** `RouteBuilder` generates up to `k` candidate routes, with
+`k <= min(4, nb_drones)`. It uses positive penalties on internal zones of previously selected routes
+to encourage diversity. Start and end are never penalized. This is cheaper than full disjoint-path
+enumeration and fits the small candidate budget.
+
+**5. Makespan estimation (JUDGE 1).** `MakespanEstimator` computes an admissible lower bound for a
+route/load/capacity assignment:
+
+```text
+route_bound(cost, load, cap) = cost + ceil(load / cap) - 1
+```
+
+The bottleneck `cap` is the minimum zone/link capacity along the route. The estimator ranks
+subsets; it does not move drones.
+
+**6. Scheduling and allocation.** `Scheduler` enumerates non-empty route subsets in deterministic
+order `(bound, route_count, candidate_indices)`. For each subset it assigns drones with ETA-greedy
+allocation (`Allocator`), then simulates the subset silently. Deadlocks or non-delivering attempts
+are discarded. The winner is the valid schedule with the fewest real turns.
+
+**7. Simulation.** `Simulation` runs discrete turns with a decide/apply/commit flow. It enforces
+zone/link capacities, release-before-reserve swaps, restricted transit occupancy, pending arrivals,
+forced landing, and deadlock detection. It emits official tokens through the formatter.
+
+**8. Independent validation (JUDGE 2).** `Validator` re-derives the schedule from the official lines
+and immutable map facts. It shares no logic with the simulator. It checks output coherence, full
+delivery, deadlock, zone/link capacities, uncapped hubs, leaver-frees-capacity, restricted transit,
+turn cost, blocked impassability and phase/commit coherence. The CLI gates stdout on this validator.
+
+### Visual representation
+
+The visual representation is optional and activated with `--visual`. It writes an ANSI panel to
+**stderr** after each turn, so **stdout remains byte-for-byte official** and parseable.
+
+Each panel shows:
+
+- the turn number;
+- every zone with its current occupants, colored by zone metadata/type;
+- drones currently `in transit` toward a restricted destination;
+- the official line for that turn.
+
+Example:
+
+```bash
+uv run fly-in maps/easy/01_linear_path.txt --visual 1>/tmp/out.txt 2>/tmp/visual.txt
+```
+
+This keeps the evaluator contract intact: `out.txt` contains only the official schedule, while
+`visual.txt` contains the human-friendly state trace. The visual layer never mutates simulation
+state; the CLI injects an observer callback into `Simulation.run()`.
+
+### Complexity and implementation strategy
+
+- **Dijkstra:** `O((V + E) log V)` per search with a binary heap.
+- **RouteBuilder:** up to `k` searches with penalty updates, `k <= 4`.
+- **Subset selection:** at most `2^4 - 1 = 15` non-empty subsets.
+- **Simulation/validation:** proportional to turns, drones and emitted tokens for the selected plan.
+
+The strategy is correctness-first: parse/validate strictly, simulate with explicit invariants,
+select by real validated makespan, and audit with an independent validator before printing.
 
 ## Resources
 
 - 42 *Fly-in* subject (v1.6) — maps, capacity rules and output format.
-- Graph algorithms: Dijkstra, A\*, node-disjoint paths.
+- Graph algorithms: Dijkstra; A\* is implemented/tested behind the same interface, not used by the
+  default pipeline.
 - Scheduling: makespan bounds (lem-in style) and capacity reservations.
 - [`PROJECT_MEMOIR.md`](PROJECT_MEMOIR.md) — architecture, invariants, decisions and verification.
 - **AI usage:** AI agents (opencode + SDD) were used for scaffolding, tests and docs; all algorithm

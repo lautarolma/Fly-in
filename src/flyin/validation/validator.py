@@ -65,6 +65,13 @@ class Validator:
     def __init__(
         self, parsed: ParsedMap, *, transit_occupies_full_period: bool = True
     ) -> None:
+        """Prepare an independent audit context from immutable map facts.
+
+        Args:
+            parsed: Parsed map containing the navigable graph, start/end and fleet size.
+            transit_occupies_full_period: Transit occupancy policy (D2b) used when
+                re-deriving link usage from the official output.
+        """
         self.graph: Graph = parsed.graph
         self.start: str = parsed.start
         self.end: str = parsed.end

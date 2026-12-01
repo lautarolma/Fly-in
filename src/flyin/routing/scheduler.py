@@ -38,6 +38,12 @@ class Scheduler:
     """Owns the routing policy: subset, assignment, bound and validated choice."""
 
     def __init__(self, k: int = 4, penalty: int = 1) -> None:
+        """Configure route generation, bound estimation and allocation helpers.
+
+        Args:
+            k: Maximum number of candidate routes to request before fleet cap.
+            penalty: Positive internal-zone penalty used by ``RouteBuilder``.
+        """
         self._k = k
         self._builder = RouteBuilder(penalty)
         self._estimator = MakespanEstimator()
